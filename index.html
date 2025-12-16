@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="mn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Шинэ жилийн алтлаг мэндчилгээ</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    html,body{margin:0;height:100%;overflow:hidden;background:#0a0603;}
+    canvas{position:fixed;inset:0;width:100%;height:100%;display:block;}
+    .hint{
+      position:fixed;left:50%;bottom:18px;transform:translateX(-50%);
+      color:rgba(255,235,190,.95);
+      font:600 13px/1.2 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      padding:12px 18px;border-radius:999px;
+      background:rgba(0,0,0,.45);border:1px solid rgba(255,215,140,.35);
+      backdrop-filter:blur(8px);user-select:none;
+      box-shadow:0 6px 20px rgba(0,0,0,.4);
+      z-index:100;
+      pointer-events:none;
+    }
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hint">🌟 Дэлгэцэн дээр дарж дараагийн мэндчилгээг үзнэ үү</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha:true });
+
+  const DPR = Math.max(1, Math.min(2, devicePixelRatio || 1));
+  const rand = (a,b)=>a+Math.random()*(b-a);
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const lerp=(a,b,t)=>a+(b-a)*t;
+
+  function resize(){
+    canvas.width  = Math.floor(innerWidth * DPR);
+    canvas.height = Math.floor(innerHeight * DPR);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  addEventListener('resize', () => { resize(); initBG(); buildTargets(true); });
+  resize();
+
+  // ====== Scenes ======
+  const SCENES = [
+    {
+      icon:"gift",
+      lines:[
+        "Шинэ жилийн мэнд хүргэе",
+        "Аз жаргал, эрүүл мэнд,",
+        "амжилт бүхэн дагаарой",
+        "Гэр бүлдээ хайр халамжтай байгаарай"
+      ]
+    },
+    {
+      icon:"stars",
+      lines:[
+        "Ирж буй шинэ он",
+        "амьдралын шинэ эхлэл байг",
+        "Хүсэл мөрөөдөл бүрэн биелэгдэж",
+        "аз жаргал дүүрэн цагийг өнгөрүүлээрэй"
+      ]
+    },
+    {
+      icon:"bells",
+      lines:[
+        "Шинэ жилийн баярын мэндийг",
+        "энх тайван, жаргалтай амьдрал,",
+        "амьд бүхэнд энэрэл нигүүлсэл,",
+        "ертөнц ерүүл саруул уулыг хүсье"
+      ]
+    },
+    {
+      icon:"reindeer",
+      lines:[
+        "Баярын мэндчилгээ",
+        "Шинэ жил бүр таны төлөө",
+        "гэрэл гэгээтэй, аз жаргалтай",
+        "өдрүүдийг авчирдаг байх болтугай"
+      ]
+    },
+  ];
+
+  let sceneIndex = 0, fade = 1, switching = false;
+
+  addEventListener('pointerdown', () => nextScene());
+  function nextScene(){
+    if(switching) return;
+    switching = true;
+    const start = performance.now(), durOut=170, durIn=230;
+
+    function out(now){
+      const t = Math.min(1,(now-start)/durOut);
+      fade = 1 - t;
+      if(t < 1) requestAnimationFrame(out);
+      else{
+        sceneIndex = (sceneIndex+1) % SCENES.length;
+        buildTargets(true);
+        const start2 = performance.now();
+        function inn(now2){
+          const t2 = Math.min(1,(now2-start2)/durIn);
+          fade = t2;
+          if(t2 < 1) requestAnimationFrame(inn);
+          else { fade=1; switching=false; }
+        }
+        requestAnimationFrame(inn);
+      }
+    }
+    requestAnimationFrame(out);
+  }
+
+  // ====== Background (чинийх хэвээр) ======
+  const bg = [];
+  function initBG(){
+    bg.length = 0;
+    const n = Math.floor((innerWidth*innerHeight)/5000);
+
+    for(let i=0;i<5;i++){
+      bg.push({
+        type: 'goldCloud',
+        x: rand(-innerWidth*0.2, innerWidth*1.2),
+        y: rand(innerHeight*0.6, innerHeight*0.9),
+        width: rand(innerWidth*0.4, innerWidth*0.8),
+        height: rand(innerHeight*0.08, innerHeight*0.15),
+        alpha: rand(0.05, 0.1),
+        speed: rand(0.3, 0.8),
+        hue: rand(48, 52),
+        sat: rand(70, 90),
+        light: rand(60, 80)
+      });
+    }
+
+    for(let i=0;i<8;i++){
+      bg.push({
+        type: 'lightRay',
+        x: rand(innerWidth*0.1, innerWidth*0.9),
+        y: rand(innerHeight*0.1, innerHeight*0.4),
+        length: rand(innerWidth*0.2, innerWidth*0.5),
+        width: rand(2, 6),
+        angle: rand(-Math.PI/6, Math.PI/6),
+        alpha: rand(0.1, 0.2),
+        speed: rand(0.0003, 0.0006),
+        phase: rand(0, Math.PI*2),
+        hue: rand(45, 55)
+      });
+    }
+
+    for(let i=0;i<Math.floor(n/4);i++){
+      bg.push({
+        type: 'bigStar',
+        x: rand(0, innerWidth),
+        y: rand(0, innerHeight*0.7),
+        r: rand(2.5, 6),
+        a: rand(0.3, 0.7),
+        tw: rand(0.2, 0.8),
+        sp: rand(0.005, 0.02),
+        hue: rand(48, 52),
+        sat: rand(85, 95),
+        light: rand(80, 95),
+        spikes: Math.floor(rand(6, 9))
+      });
+    }
+
+    for(let i=0;i<Math.floor(n/2);i++){
+      bg.push({
+        type: 'smallStar',
+        x: rand(0, innerWidth),
+        y: rand(0, innerHeight*0.8),
+        r: rand(0.5, 1.5),
+        a: rand(0.15, 0.35),
+        tw: rand(0.6, 2.0),
+        sp: rand(0.01, 0.05),
+        hue: rand(45, 55)
+      });
+    }
+
+    for(let i=0;i<Math.floor(n/3);i++){
+      bg.push({
+        type: 'glitter',
+        x: rand(innerWidth*0.05, innerWidth*0.8),
+        y: rand(innerHeight*0.1, innerHeight*0.6),
+        r: rand(0.4, 1.0),
+        a: rand(0.2, 0.4),
+        phase: rand(0, Math.PI*2),
+        speed: rand(4, 8),
+        hue: rand(48, 52)
+      });
+    }
+
+    for(let i=0;i<3;i++){
+      bg.push({
+        type: 'goldBurst',
+        x: rand(innerWidth*0.2, innerWidth*0.8),
+        y: rand(innerHeight*0.3, innerHeight*0.7),
+        radius: rand(innerWidth*0.1, innerWidth*0.3),
+        alpha: rand(0.02, 0.05),
+        speed: rand(0.0002, 0.0004),
+        phase: rand(0, Math.PI*2),
+        hue: rand(50, 55)
+      });
+    }
+  }
+  initBG();
+
+  // ====== Icon helpers ======
+  function iconStrokeStyle(g, w){
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.lineWidth = Math.max(10, w*0.045); // ✅ илүү зузаан → танигдана
+    g.strokeStyle = '#fff';
+  }
+
+  // ✅ “glitter spray” (чи явуулсан зураг шиг) — icon-ийн гадуур цацагдана
+  function sprayGlitter(g, w, h, intensity=1){
+    const n = Math.floor(900 * intensity);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for(let i=0;i<n;i++){
+      const x = rand(-w*0.10, w*1.10);
+      const y = rand(-h*0.10, h*1.10);
+      // хүрээнээс холдох тусам багасгана
+      const dx = (x - w*0.5) / (w*0.5);
+      const dy = (y - h*0.5) / (h*0.5);
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if(dist < 0.55 && Math.random() < 0.65) continue; // дотор нь бага
+      const a = clamp(0.26 - dist*0.14, 0.03, 0.18);
+      const r = rand(0.6, 1.6);
+      g.globalAlpha = a;
+      g.fillStyle = `hsl(${rand(44,55)} 100% ${rand(86,96)}%)`;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI*2);
+      g.fill();
+      if(Math.random() < 0.08){
+        drawSparkLocal(g, x, y, rand(4,8), a);
+      }
+    }
+    g.restore();
+  }
+
+  function drawSparkLocal(g, x, y, r, a){
+    g.save();
+    g.globalAlpha = a;
+    g.translate(x,y);
+    g.rotate(rand(0,Math.PI));
+    const gg = g.createRadialGradient(0,0,0,0,0,r);
+    gg.addColorStop(0, "rgba(255,255,255,1)");
+    gg.addColorStop(0.7, "rgba(255,240,200,0.6)");
+    gg.addColorStop(1, "rgba(255,220,150,0)");
+    g.fillStyle = gg;
+    g.beginPath();
+    for(let i=0;i<8;i++){
+      const ang = i*Math.PI/4;
+      const rr = (i%2===0) ? r : r*0.35;
+      g.lineTo(Math.cos(ang)*rr, Math.sin(ang)*rr);
+    }
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+
+  // ====== ICONS (✅ танигдахуйц болгосон) ======
+  const ICONS = {
+    gift: (g,w,h)=>{
+      g.save();
+      iconStrokeStyle(g,w);
+      const x = w*0.16, y = h*0.28, bw = w*0.68, bh = h*0.54;
+
+      // box
+      g.beginPath();
+      roundRectPath(g, x, y+bh*0.10, bw, bh*0.80, w*0.08);
+      g.stroke();
+
+      // lid
+      g.beginPath();
+      roundRectPath(g, x*0.98, y, bw*1.04, bh*0.16, w*0.08);
+      g.stroke();
+
+      // ribbon vertical + horizontal
+      g.beginPath(); g.moveTo(x+bw*0.5, y); g.lineTo(x+bw*0.5, y+bh*0.90); g.stroke();
+      g.beginPath(); g.moveTo(x, y+bh*0.50); g.lineTo(x+bw, y+bh*0.50); g.stroke();
+
+      // bow
+      g.beginPath();
+      g.moveTo(x+bw*0.50, y);
+      g.quadraticCurveTo(x+bw*0.40, y-bh*0.20, x+bw*0.28, y);
+      g.quadraticCurveTo(x+bw*0.40, y+bh*0.14, x+bw*0.50, y);
+      g.stroke();
+
+      g.beginPath();
+      g.moveTo(x+bw*0.50, y);
+      g.quadraticCurveTo(x+bw*0.60, y-bh*0.20, x+bw*0.72, y);
+      g.quadraticCurveTo(x+bw*0.60, y+bh*0.14, x+bw*0.50, y);
+      g.stroke();
+
+      // ✅ spray
+      sprayGlitter(g,w,h,1.05);
+      g.restore();
+    },
+
+    stars: (g,w,h)=>{
+      g.save();
+      iconStrokeStyle(g,w);
+
+      const star=(cx,cy,r)=>{
+        g.beginPath();
+        for(let i=0;i<10;i++){
+          const a=-Math.PI/2+i*Math.PI/5;
+          const rr=i%2===0?r:r*0.46;
+          g.lineTo(cx+Math.cos(a)*rr, cy+Math.sin(a)*rr);
+        }
+        g.closePath(); g.stroke();
+      };
+
+      star(w*0.44,h*0.56,w*0.22);
+      star(w*0.70,h*0.40,w*0.10);
+      star(w*0.22,h*0.38,w*0.08);
+
+      sprayGlitter(g,w,h,1.10);
+      g.restore();
+    },
+
+    bells: (g,w,h)=>{
+      g.save();
+      iconStrokeStyle(g,w);
+
+      const bell=(cx, topY)=>{
+        const r = w*0.16;
+        const baseY = topY + h*0.38;
+
+        // cap
+        g.beginPath();
+        g.arc(cx, topY - r*0.20, r*0.10, Math.PI, 0);
+        g.stroke();
+
+        // shell
+        g.beginPath();
+        g.moveTo(cx - r, baseY);
+        g.quadraticCurveTo(cx - r*0.92, topY + r*0.10, cx, topY);
+        g.quadraticCurveTo(cx + r*0.92, topY + r*0.10, cx + r, baseY);
+        g.stroke();
+
+        // rim
+        g.beginPath();
+        g.moveTo(cx - r, baseY);
+        g.quadraticCurveTo(cx, baseY + r*0.80, cx + r, baseY);
+        g.stroke();
+
+        // clapper
+        g.beginPath();
+        g.arc(cx, baseY + r*0.20, r*0.16, 0, Math.PI*2);
+        g.stroke();
+      };
+
+      bell(w*0.44, h*0.22);
+      bell(w*0.64, h*0.26);
+
+      // ribbon
+      g.beginPath();
+      g.moveTo(w*0.54, h*0.18);
+      g.quadraticCurveTo(w*0.42, h*0.08, w*0.34, h*0.20);
+      g.moveTo(w*0.54, h*0.18);
+      g.quadraticCurveTo(w*0.66, h*0.08, w*0.74, h*0.20);
+      g.stroke();
+
+      sprayGlitter(g,w,h,1.05);
+      g.restore();
+    },
+
+    // ✅ Reindeer — өмнөх “соньн” дүрс биш, танигдахуйц silhouette
+    reindeer: (g,w,h)=>{
+      g.save();
+      iconStrokeStyle(g,w);
+
+      // body (ellipse)
+      g.beginPath();
+      g.ellipse(w*0.56, h*0.62, w*0.26, h*0.18, 0, 0, Math.PI*2);
+      g.stroke();
+
+      // neck + chest
+      g.beginPath();
+      g.moveTo(w*0.44, h*0.56);
+      g.quadraticCurveTo(w*0.30, h*0.44, w*0.30, h*0.30);
+      g.stroke();
+
+      // head
+      g.beginPath();
+      g.ellipse(w*0.22, h*0.28, w*0.12, h*0.10, -0.20, 0, Math.PI*2);
+      g.stroke();
+
+      // muzzle
+      g.beginPath();
+      g.ellipse(w*0.12, h*0.30, w*0.10, h*0.07, -0.15, 0, Math.PI*2);
+      g.stroke();
+
+      // nose
+      g.beginPath();
+      g.arc(w*0.06, h*0.31, w*0.018, 0, Math.PI*2);
+      g.stroke();
+
+      // ear
+      g.beginPath();
+      g.moveTo(w*0.23, h*0.19);
+      g.quadraticCurveTo(w*0.28, h*0.12, w*0.32, h*0.19);
+      g.stroke();
+
+      // antlers (2)
+      const antler = (sx,sy,dir)=>{
+        g.beginPath();
+        g.moveTo(sx, sy);
+        g.lineTo(sx + dir*w*0.05, sy - h*0.12);
+        g.lineTo(sx + dir*w*0.10, sy - h*0.20);
+
+        g.moveTo(sx + dir*w*0.04, sy - h*0.10);
+        g.lineTo(sx + dir*w*0.11, sy - h*0.10);
+
+        g.moveTo(sx + dir*w*0.03, sy - h*0.06);
+        g.lineTo(sx + dir*w*0.09, sy - h*0.14);
+        g.stroke();
+      };
+      antler(w*0.22, h*0.18, -1);
+      antler(w*0.28, h*0.18, +1);
+
+      // legs (4)
+      const legs = [
+        [0.48,0.70,0.46,0.90],
+        [0.56,0.70,0.56,0.92],
+        [0.64,0.70,0.66,0.92],
+        [0.72,0.68,0.76,0.90],
+      ];
+      for(const L of legs){
+        g.beginPath();
+        g.moveTo(w*L[0], h*L[1]);
+        g.lineTo(w*L[2], h*L[3]);
+        g.stroke();
+      }
+
+      // tail
+      g.beginPath();
+      g.moveTo(w*0.82, h*0.58);
+      g.quadraticCurveTo(w*0.90, h*0.55, w*0.88, h*0.64);
+      g.stroke();
+
+      sprayGlitter(g,w,h,1.25); // ✅ reindeer дээр арай их цацалт
+      g.restore();
+    }
+  };
+
+  function roundRectPath(g,x,y,w,h,r){
+    const rr = Math.min(r, w/2, h/2);
+    g.moveTo(x+rr, y);
+    g.arcTo(x+w, y,   x+w, y+h, rr);
+    g.arcTo(x+w, y+h, x,   y+h, rr);
+    g.arcTo(x,   y+h, x,   y,   rr);
+    g.arcTo(x,   y,   x+w, y,   rr);
+    g.closePath();
+  }
+
+  // ====== Offscreen sampling -> targets ======
+  const off = document.createElement('canvas');
+  const offCtx = off.getContext('2d');
+  let targets = [];
+
+  function drawFitText(g, text, x, y, maxW, size){
+    let s = size;
+    g.font = g.font.replace(/\d+px/, `${s}px`);
+    while(g.measureText(text).width > maxW && s > 18){
+      s -= 2;
+      g.font = g.font.replace(/\d+px/, `${s}px`);
+    }
+    g.fillText(text, x, y);
+    return s;
+  }
+
+  function buildTargets(soft){
+    const S = SCENES[sceneIndex];
+
+    off.width = Math.floor(innerWidth);
+    off.height= Math.floor(innerHeight);
+    offCtx.setTransform(1,0,0,1,0,0);
+    offCtx.clearRect(0,0,off.width,off.height);
+
+    // ✅ icon bigger + right side
+    const iconW = Math.min(off.width*0.40, 520);
+    const iconH = iconW;
+    const iconX = off.width*0.80 - iconW/2;
+    const iconY = off.height*0.18;
+
+    offCtx.save();
+    offCtx.translate(iconX, iconY);
+    // icon-ыг цагаанаар зурж sample хийх
+    ICONS[S.icon]?.(offCtx, iconW, iconH);
+    offCtx.restore();
+
+    // text (used only for sampling targets)
+    offCtx.fillStyle = '#fff';
+    offCtx.textAlign = 'left';
+    offCtx.textBaseline = 'middle';
+
+    const baseX = off.width*0.08;
+    const maxW  = off.width*0.60;
+
+    const big = clamp(off.width*0.048, 36, 75);
+    const mid = clamp(off.width*0.038, 28, 60);
+
+    let y = off.height*0.22;
+    const gap = 1.12;
+
+    for(let i=0;i<S.lines.length;i++){
+      const text = S.lines[i];
+      const size = (i===0 ? big : mid);
+      offCtx.font = `900 ${size}px "Cinzel", Georgia, "Times New Roman", serif`;
+      const used = drawFitText(offCtx, text, baseX, y, maxW, size);
+      y += used*gap;
+    }
+
+    const img = offCtx.getImageData(0,0,off.width,off.height).data;
+    targets = [];
+
+    const step = clamp(Math.floor(off.width / 650), 2, 3);
+    for(let yy=0; yy<off.height; yy+=step){
+      for(let xx=0; xx<off.width; xx+=step){
+        const i = (yy*off.width + xx)*4;
+        if(img[i+3] > 10) targets.push({x:xx,y:yy});
+      }
+    }
+
+    const desired = Math.min(7600, Math.max(3200, targets.length));
+    if(!soft){
+      particles.length = 0;
+      for(let i=0;i<desired;i++) particles.push(makeParticle());
+      for(const p of particles){
+        p.x = rand(0, innerWidth);
+        p.y = rand(innerHeight*0.55, innerHeight*1.15);
+      }
+    } else {
+      while(particles.length < desired) particles.push(makeParticle());
+      while(particles.length > desired) particles.pop();
+    }
+  }
+
+  // ====== Glitter particles ======
+  const particles = [];
+  function makeParticle(){
+    return {
+      x: rand(0, innerWidth),
+      y: rand(0, innerHeight),
+      vx: rand(-0.06, 0.06),
+      vy: rand(-0.04, 0.04),
+      sz: rand(0.7, 1.5),
+      phase: rand(0, Math.PI*2),
+      hue: rand(48, 52),
+      sat: rand(90, 100),
+      light: rand(80, 98),
+      lock: Math.random(),
+    };
+  }
+
+  buildTargets(false);
+
+  // ====== Render loop ======
+  let t0 = performance.now();
+  function tick(now){
+    const dt = Math.min(0.033, (now-t0)/1000);
+    t0 = now;
+
+    ctx.clearRect(0,0,innerWidth,innerHeight);
+
+    // main bg gradient
+    const centerX = innerWidth * 0.5;
+    const centerY = innerHeight * 0.4;
+    const radius = Math.max(innerWidth, innerHeight) * 0.9;
+
+    const mainGradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
+    mainGradient.addColorStop(0.0, 'rgba(15, 8, 2, 1)');
+    mainGradient.addColorStop(0.2, 'rgba(28, 16, 4, 1)');
+    mainGradient.addColorStop(0.4, 'rgba(45, 25, 6, 1)');
+    mainGradient.addColorStop(0.6, 'rgba(70, 40, 10, 1)');
+    mainGradient.addColorStop(0.8, 'rgba(100, 60, 20, 1)');
+    mainGradient.addColorStop(1.0, 'rgba(120, 75, 30, 1)');
+
+    ctx.fillStyle = mainGradient;
+    ctx.fillRect(0, 0, innerWidth, innerHeight);
+
+    // bursts
+    for(const s of bg){
+      if(s.type === 'goldBurst'){
+        const time = now * s.speed + s.phase;
+        const pulse = (Math.sin(time) * 0.5 + 0.5) * s.alpha;
+
+        const gradient = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.radius);
+        gradient.addColorStop(0, `hsla(${s.hue}, 80%, 70%, ${pulse})`);
+        gradient.addColorStop(0.7, `hsla(${s.hue}, 70%, 65%, ${pulse * 0.3})`);
+        gradient.addColorStop(1, `hsla(${s.hue}, 60%, 60%, 0)`);
+
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+
+    // clouds
+    for(const s of bg){
+      if(s.type === 'goldCloud'){
+        s.x += s.speed;
+        if(s.x > innerWidth + s.width) {
+          s.x = -s.width;
+          s.y = rand(innerHeight*0.6, innerHeight*0.9);
+        }
+
+        ctx.save();
+        ctx.globalAlpha = s.alpha * fade;
+        ctx.filter = 'blur(15px)';
+
+        const cloudGradient = ctx.createLinearGradient(s.x, s.y, s.x, s.y + s.height);
+        cloudGradient.addColorStop(0, `hsla(${s.hue}, ${s.sat}%, ${s.light}%, 0.4)`);
+        cloudGradient.addColorStop(0.5, `hsla(${s.hue}, ${s.sat}%, ${s.light}%, 0.6)`);
+        cloudGradient.addColorStop(1, `hsla(${s.hue}, ${s.sat}%, ${s.light}%, 0.3)`);
+
+        ctx.fillStyle = cloudGradient;
+        ctx.beginPath();
+
+        const segments = 12;
+        for(let i=0;i<=segments;i++){
+          const t = i/segments;
+          const x = s.x + t * s.width;
+          const wave = Math.sin(t * Math.PI * 3 + now*0.0003) * s.height * 0.3;
+          const y = s.y + s.height/2 + wave;
+          if(i===0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        for(let i=segments;i>=0;i--){
+          const t = i/segments;
+          const x = s.x + t * s.width;
+          const wave = Math.sin(t * Math.PI * 3 + now*0.0003) * s.height * 0.3;
+          const y = s.y + s.height/2 - wave;
+          ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.filter = 'none';
+
+    // rays
+    for(const s of bg){
+      if(s.type === 'lightRay'){
+        const time = now * s.speed + s.phase;
+        const pulse = (Math.sin(time) * 0.5 + 0.5) * s.alpha;
+        const wave = Math.sin(time * 2) * 10;
+
+        ctx.save();
+        ctx.globalAlpha = pulse * fade;
+        ctx.translate(s.x + wave, s.y);
+        ctx.rotate(s.angle);
+
+        const rayGradient = ctx.createLinearGradient(0, -s.width/2, s.length, -s.width/2);
+        rayGradient.addColorStop(0, `hsla(${s.hue}, 100%, 85%, 0)`);
+        rayGradient.addColorStop(0.2, `hsla(${s.hue}, 100%, 85%, 0.8)`);
+        rayGradient.addColorStop(0.8, `hsla(${s.hue}, 100%, 85%, 0.8)`);
+        rayGradient.addColorStop(1, `hsla(${s.hue}, 100%, 85%, 0)`);
+
+        ctx.fillStyle = rayGradient;
+        ctx.fillRect(0, -s.width/2, s.length, s.width);
+        ctx.restore();
+      }
+    }
+
+    // big stars
+    for(const s of bg){
+      if(s.type === 'bigStar'){
+        const tw = (Math.sin(now*0.001*s.tw + s.x*0.01)*0.5+0.5);
+        const pulse = s.a * (0.5 + tw*0.5);
+
+        ctx.globalAlpha = pulse * 0.5 * fade;
+        const glowGradient = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 6);
+        glowGradient.addColorStop(0, `hsla(${s.hue}, ${s.sat}%, ${s.light}%, 0.9)`);
+        glowGradient.addColorStop(1, `hsla(${s.hue}, ${s.sat}%, ${s.light}%, 0)`);
+        ctx.fillStyle = glowGradient;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r * 6, 0, Math.PI*2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.globalAlpha = pulse * 0.8 * fade;
+        ctx.translate(s.x, s.y);
+        ctx.rotate(now*0.0002);
+        for(let i=0;i<s.spikes;i++){
+          const angle = i * (Math.PI*2/s.spikes);
+          const innerR = s.r * 0.4;
+          const outerR = s.r * 2.2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(angle) * innerR, Math.sin(angle) * innerR);
+          ctx.lineTo(Math.cos(angle) * outerR, Math.sin(angle) * outerR);
+          ctx.strokeStyle = `hsla(${s.hue}, ${s.sat}%, ${s.light}%, 0.7)`;
+          ctx.lineWidth = s.r * 0.3;
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.globalAlpha = pulse * fade;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r * (0.6 + tw*0.4), 0, Math.PI*2);
+        ctx.fillStyle = `hsl(${s.hue}, ${s.sat}%, ${s.light}%)`;
+        ctx.fill();
+      }
+    }
+
+    // small stars
+    for(const s of bg){
+      if(s.type === 'smallStar'){
+        s.y -= s.sp;
+        if(s.y < -30){ s.y = innerHeight+30; s.x = rand(0, innerWidth); }
+        const tw = (Math.sin(now*0.001*s.tw + s.x*0.03)*0.5+0.5);
+        ctx.globalAlpha = s.a * (0.4 + tw*0.6) * fade;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r * (0.6 + tw*0.8), 0, Math.PI*2);
+        ctx.fillStyle = `hsl(${s.hue}, 85%, 90%)`;
+        ctx.fill();
+      }
+    }
+
+    // glitter dots
+    for(const s of bg){
+      if(s.type === 'glitter'){
+        const pulse = (Math.sin(now*0.001*s.speed + s.phase)*0.5+0.5);
+        ctx.globalAlpha = s.a * pulse * fade * 0.7;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r * (0.5 + pulse), 0, Math.PI*2);
+        ctx.fillStyle = `hsl(${s.hue}, 98%, ${85 + pulse*10}%)`;
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // bottom glow
+    const bottomGlow = ctx.createRadialGradient(innerWidth*0.5, innerHeight*1.05, 0, innerWidth*0.5, innerHeight*1.05, innerWidth*0.7);
+    bottomGlow.addColorStop(0, 'rgba(255, 230, 170, 0.6)');
+    bottomGlow.addColorStop(0.5, 'rgba(255, 210, 140, 0.3)');
+    bottomGlow.addColorStop(1, 'rgba(255, 190, 110, 0)');
+    ctx.globalAlpha = 0.6 * fade;
+    ctx.fillStyle = bottomGlow;
+    ctx.fillRect(0, 0, innerWidth, innerHeight);
+    ctx.globalAlpha = 1;
+
+    // gold text (чинийх хэвээр)
+    drawGoldText(now);
+
+    // particle text + icon
+    if(targets.length){
+      const n = particles.length;
+      for(let i=0;i<n;i++){
+        const p = particles[i];
+        const tgt = targets[(i*7) % targets.length];
+
+        const ax = (tgt.x - p.x) * (0.01 + p.lock*0.005);
+        const ay = (tgt.y - p.y) * (0.01 + p.lock*0.005);
+        p.vx = (p.vx + ax) * 0.9;
+        p.vy = (p.vy + ay) * 0.9;
+
+        p.phase += dt * (0.8 + p.lock*1.2);
+        p.x += p.vx + Math.sin(p.phase)*0.05;
+        p.y += p.vy + Math.cos(p.phase*0.9)*0.04;
+
+        const spark = (Math.sin(p.phase*2.2 + now*0.006) * 0.5 + 0.5);
+        const a = (0.15 + spark*0.6) * fade;
+
+        const h = p.hue + spark*4;
+        const light = p.light + spark*15;
+
+        ctx.globalAlpha = a;
+        ctx.fillStyle = `hsl(${h} ${p.sat}% ${light}%)`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.sz*(0.6+spark*0.6), 0, Math.PI*2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  function drawGoldText(now){
+    const S = SCENES[sceneIndex];
+
+    const baseX = innerWidth * 0.08;
+    const maxW  = innerWidth * 0.60;
+
+    const big = clamp(innerWidth*0.048, 36, 75);
+    const mid = clamp(innerWidth*0.038, 28, 60);
+
+    let y = innerHeight*0.22;
+    const gap = 1.12;
+
+    const g = ctx.createLinearGradient(0, y-big*0.6, 0, y+mid*4);
+    g.addColorStop(0.00, "rgba(255,255,250,1)");
+    g.addColorStop(0.20, "rgba(255,245,215,1)");
+    g.addColorStop(0.40, "rgba(255,235,185,1)");
+    g.addColorStop(0.60, "rgba(255,220,150,1)");
+    g.addColorStop(0.80, "rgba(235,190,120,1)");
+    g.addColorStop(1.00, "rgba(210,160,90,1)");
+
+    const sweep = (Math.sin(now*0.0014)*0.5+0.5);
+    const sx = lerp(baseX-100, baseX+maxW+100, sweep);
+
+    ctx.save();
+    ctx.globalAlpha = 1.0 * fade;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+
+    for(let i=0;i<S.lines.length;i++){
+      const text = S.lines[i];
+      const size = (i===0 ? big : mid);
+
+      ctx.font = `900 ${size}px "Cinzel", Georgia, "Times New Roman", serif`;
+
+      let s = size;
+      while(ctx.measureText(text).width > maxW && s > 18){
+        s -= 2;
+        ctx.font = ctx.font.replace(/\d+px/, `${s}px`);
+      }
+
+      ctx.lineJoin = "round";
+      ctx.miterLimit = 2;
+      ctx.lineWidth = Math.max(3, s*0.08);
+      ctx.strokeStyle = "rgba(30, 15, 4, 0.85)";
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 5;
+      ctx.strokeText(text, baseX, y);
+
+      ctx.shadowColor = "rgba(255, 215, 140, 0.4)";
+      ctx.shadowBlur = 20;
+      ctx.shadowOffsetY = 0;
+      ctx.fillStyle = g;
+      ctx.fillText(text, baseX, y);
+
+      ctx.save();
+      ctx.globalAlpha = 0.25;
+      const hg = ctx.createLinearGradient(sx-60,0,sx+60,0);
+      hg.addColorStop(0,   "rgba(255,255,255,0)");
+      hg.addColorStop(0.5, "rgba(255,255,255,1)");
+      hg.addColorStop(1,   "rgba(255,255,255,0)");
+      ctx.fillStyle = hg;
+      ctx.fillText(text, baseX, y);
+      ctx.restore();
+
+      y += s*gap;
+    }
+
+    ctx.restore();
+  }
+
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
